@@ -4,6 +4,10 @@ from .config import SUMMARY_MODEL, SUMMARY_REVISION, offline, torch_cpu
 from .common import Measurement
 
 
+class SummaryInputError(ValueError):
+    """The request is outside the summarizer's supported input limits."""
+
+
 @lru_cache(maxsize=1)
 def load_model():
     torch_cpu()
@@ -19,9 +23,9 @@ def load_model():
 
 def summarize(text, max_new_tokens=64):
     if not text.strip():
-        raise ValueError("Summary input must contain text.")
+        raise SummaryInputError("Summary input must contain text.")
     if not 16 <= max_new_tokens <= 256:
-        raise ValueError("max_new_tokens must be between 16 and 256.")
+        raise SummaryInputError("max_new_tokens must be between 16 and 256.")
     with Measurement() as measurement:
         start = time.perf_counter()
         tokenizer, model = load_model()
@@ -30,7 +34,9 @@ def summarize(text, max_new_tokens=64):
         tokens = tokenizer(prompt, return_tensors="pt", truncation=False)
         count = tokens["input_ids"].shape[1]
         if count > 512:
-            raise ValueError(f"Input has {count} tokens; maximum is 512. Split the document first.")
+            raise SummaryInputError(
+                f"Input has {count} tokens; maximum is 512. Split the document first."
+            )
         start = time.perf_counter()
         torch = torch_cpu()
         with torch.inference_mode():
